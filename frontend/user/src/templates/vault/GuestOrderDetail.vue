@@ -54,6 +54,8 @@
         </div>
       </div>
 
+      <OrderDeliveryNotice :key="order.order_no" :status="order.status" :paid-at="order.paid_at" :reload="reloadDelivery" />
+
       <VaultOrderBody
         :order="order"
         variant="guest"
@@ -71,6 +73,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import VaultOrderBody from './components/VaultOrderBody.vue'
+import OrderDeliveryNotice from '../../components/OrderDeliveryNotice.vue'
 import { useGuestOrderDetail } from '../../composables/useGuestOrderDetail'
 
 const { t } = useI18n()
@@ -79,5 +82,6 @@ const {
   order, authError, auth, viewState, handleAuthSubmit, clearAuth,
   fulfillmentDownloading, handleDownloadFulfillment,
   statusLabel, statusVariant, formatDate, formatMoney,
+  reloadDelivery,
 } = useGuestOrderDetail()
 </script>

@@ -1601,6 +1601,11 @@
     "paymentTitle": "支付信息"
   },
   "orderDetail": {
+    "deliveryPending": "支付成功，商品正在交付中",
+    "deliveryDelayed": "交付时间比预期长",
+    "autoRefresh": "页面会自动更新，请勿重复付款。",
+    "checkLater": "请稍后刷新查看进度，或联系客服。无需再次付款。",
+    "refreshFailed": "暂时无法更新订单，请稍后刷新。",
     "title": "订单详情",
     "subtitle": "查看订单状态与交付信息",
     "notFound": "订单不存在或已被删除",

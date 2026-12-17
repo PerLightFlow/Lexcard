@@ -58,6 +58,15 @@ export function useGuestOrderDetail() {
     showAuthForm: showAuthForm.value,
   }))
 
+  const reloadDelivery = async () => {
+    const previous = order.value
+    const response = await guestOrderAPI.detail(String(route.params.order_no || '').trim(), {
+      email: auth.value.email,
+      order_password: auth.value.order_password,
+    })
+    if (previous === order.value) order.value = response.data.data
+  }
+
   const loadOrder = async () => {
     loading.value = true
     try {
@@ -66,11 +75,7 @@ export function useGuestOrderDetail() {
         authError.value = t('guestOrderDetail.authRequired')
         return
       }
-      const response = await guestOrderAPI.detail(String(route.params.order_no || '').trim(), {
-        email: auth.value.email,
-        order_password: auth.value.order_password,
-      })
-      order.value = response.data.data
+      await reloadDelivery()
       authError.value = ''
     } catch (error) {
       order.value = null
@@ -131,6 +136,7 @@ export function useGuestOrderDetail() {
     clearAuth,
     fulfillmentDownloading,
     handleDownloadFulfillment,
+    reloadDelivery,
     ...helpers,
   }
 }

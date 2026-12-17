@@ -79,6 +79,8 @@
           </div>
         </div>
 
+        <OrderDeliveryNotice :key="order.order_no" :status="order.status" :paid-at="order.paid_at" :reload="reloadDelivery" />
+
         <div v-if="order.children && order.children.length > 0"
           class="rounded-2xl border bg-card shadow-sm p-6">
           <h2 class="text-lg font-bold mb-4">{{ t('orderDetail.childOrdersTitle') }}</h2>
@@ -443,6 +445,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import EmptyState from '../components/EmptyState.vue'
 import BreadcrumbNav from '../components/BreadcrumbNav.vue'
 import SmartImage from '../components/SmartImage.vue'
+import OrderDeliveryNotice from '../components/OrderDeliveryNotice.vue'
 import { useOrderDetail } from '../composables/useOrderDetail'
 
 const { t } = useI18n()
@@ -456,5 +459,6 @@ const {
   hasItemDiscount, formatItemDiscountTotal, formatItemPaidAmount, resolvedChildStatus,
   fulfillmentDeliveryLines, instructionBlocks, isFulfillmentTruncated,
   fulfillmentCopied, handleCopyFulfillment, fulfillmentDownloading, handleDownloadFulfillment,
+  reloadDelivery,
 } = useOrderDetail()
 </script>

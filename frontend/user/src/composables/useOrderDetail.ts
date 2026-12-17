@@ -39,11 +39,16 @@ export function useOrderDetail() {
     }
   }
 
+  const reloadDelivery = async () => {
+    const previous = order.value
+    const response = await userOrderAPI.detail(String(route.params.order_no || '').trim())
+    if (previous === order.value) order.value = response.data.data
+  }
+
   const loadOrder = async () => {
     loading.value = true
     try {
-      const response = await userOrderAPI.detail(String(route.params.order_no || '').trim())
-      order.value = response.data.data
+      await reloadDelivery()
     } catch (error) {
       order.value = null
     } finally {
@@ -90,6 +95,7 @@ export function useOrderDetail() {
     cancelOrder,
     fulfillmentDownloading,
     handleDownloadFulfillment,
+    reloadDelivery,
     ...helpers,
   }
 }

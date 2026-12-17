@@ -1649,6 +1649,11 @@
     "paymentTitle": "支付資訊"
   },
   "orderDetail": {
+    "deliveryPending": "付款成功，商品正在交付中",
+    "deliveryDelayed": "交付時間比預期長",
+    "autoRefresh": "頁面會自動更新，請勿重複付款。",
+    "checkLater": "請稍後重新整理查看進度，或聯絡客服。無需再次付款。",
+    "refreshFailed": "暫時無法更新訂單，請稍後重新整理。",
     "title": "訂單詳情",
     "subtitle": "查看訂單狀態與交付資訊",
     "notFound": "訂單不存在或已被刪除",

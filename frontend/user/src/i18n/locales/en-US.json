@@ -1649,6 +1649,11 @@
     "paymentTitle": "Payment Info"
   },
   "orderDetail": {
+    "deliveryPending": "Payment received. Delivery is in progress.",
+    "deliveryDelayed": "Delivery is taking longer than expected.",
+    "autoRefresh": "This page updates automatically. Please do not pay again.",
+    "checkLater": "Refresh later or contact support. No further payment is needed.",
+    "refreshFailed": "Unable to update the order. Please refresh later.",
     "title": "Order Detail",
     "subtitle": "Check order status and fulfillment",
     "notFound": "Order not found or deleted",

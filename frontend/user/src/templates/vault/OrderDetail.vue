@@ -46,6 +46,8 @@
         </div>
       </div>
 
+      <OrderDeliveryNotice :key="order.order_no" :status="order.status" :paid-at="order.paid_at" :reload="reloadDelivery" />
+
       <VaultOrderBody
         :order="order"
         variant="user"
@@ -62,6 +64,7 @@ import { AlertCircle } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import VaultOrderBody from './components/VaultOrderBody.vue'
+import OrderDeliveryNotice from '../../components/OrderDeliveryNotice.vue'
 import { useOrderDetail } from '../../composables/useOrderDetail'
 
 const { t } = useI18n()
@@ -69,5 +72,6 @@ const { t } = useI18n()
 const {
   loading, order, debouncedLoadOrder, cancelOrder, fulfillmentDownloading, handleDownloadFulfillment,
   statusLabel, statusVariant, formatDate, formatMoney,
+  reloadDelivery,
 } = useOrderDetail()
 </script>
