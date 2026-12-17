@@ -223,7 +223,7 @@ func (s *Store) BeginTopup(p *procurementdomain.Order) (bool, error) {
 		if local.Status != constants.OrderStatusPaid && local.Status != constants.OrderStatusFulfilling {
 			return gorm.ErrRecordNotFound
 		}
-		res := tx.Model(&procurementdomain.Order{}).Where("id = ? AND status = ? AND deleted_at IS NULL AND topup_started_at IS NULL", p.ID, p.Status).Updates(map[string]any{
+		res := allowed(tx.Model(&procurementdomain.Order{}), false).Where("id = ? AND status = ? AND deleted_at IS NULL AND topup_started_at IS NULL", p.ID, p.Status).Updates(map[string]any{
 			"status": constants.ProcurementStatusWaitingTopup, "topup_started_at": p.TopupStartedAt,
 			"topup_wallet_id": p.TopupWalletID, "topup_failed_order_id": p.TopupFailedOrderID,
 			"topup_cost_minor": p.TopupCostMinor, "topup_balance_minor": p.TopupBalanceMinor, "topup_planned_minor": p.TopupPlannedMinor,
@@ -246,7 +246,7 @@ func (s *Store) BeginTopup(p *procurementdomain.Order) (bool, error) {
 // ClaimQuote persists the attempt before contacting the quote service. An
 // interrupted request must never cause an automatic second checkout.
 func (s *Store) ClaimQuote(id uint) (bool, error) {
-	res := s.db.Model(&procurementdomain.Order{}).Where("id = ? AND status = ? AND topup_quote_requested = ? AND deleted_at IS NULL", id, constants.ProcurementStatusWaitingTopup, false).Update("topup_quote_requested", true)
+	res := allowed(s.db.Model(&procurementdomain.Order{}), false).Where("id = ? AND status = ? AND topup_quote_requested = ? AND deleted_at IS NULL", id, constants.ProcurementStatusWaitingTopup, false).Update("topup_quote_requested", true)
 	return res.RowsAffected == 1, res.Error
 }
 
@@ -256,12 +256,17 @@ func (s *Store) ResumeAfterTopup(p *procurementdomain.Order) (bool, error) {
 	if p.TopupQuoteRequested && p.TopupProviderID == "" {
 		return false, nil
 	}
+	var credited *time.Time
+	if p.TopupQuoteRequested {
+		now := time.Now()
+		credited = &now
+	}
 	result := s.db.Model(&procurementdomain.Order{}).
 		Where("id = ? AND status = ? AND deleted_at IS NULL", p.ID, constants.ProcurementStatusWaitingTopup).
 		Where("topup_quote_requested = ?", p.TopupQuoteRequested).
 		Where("COALESCE(funding_status, '') = ?", p.FundingStatus).
 		Where("(topup_provider_id IS NULL OR topup_provider_id = '' OR topup_provider_id = ?)", p.TopupProviderID).
-		Updates(map[string]any{"status": constants.ProcurementStatusPending, "topup_provider_id": p.TopupProviderID,
+		Updates(map[string]any{"topup_credited_at": credited, "status": constants.ProcurementStatusPending, "topup_provider_id": p.TopupProviderID,
 			"retry_count": 0, "next_retry_at": nil, "updated_at": time.Now()})
 	return result.RowsAffected == 1, result.Error
 }
@@ -272,10 +277,59 @@ func (s *Store) ChangeFunding(p *procurementdomain.Order, updates map[string]any
 		Where("id = ? AND deleted_at IS NULL AND status = ? AND topup_provider_id = ?", p.ID, constants.ProcurementStatusWaitingTopup, p.TopupProviderID).
 		Where("COALESCE(funding_status, '') = ?", p.FundingStatus)
 	if p.FundingStatus == "" {
+		query = allowed(query, true)
 		eligible := s.db.Model(&orderdomain.Order{}).Select("id").
 			Where("id = ? AND deleted_at IS NULL AND refunded_amount = 0 AND status IN ?", p.LocalOrderID, []string{constants.OrderStatusPaid, constants.OrderStatusFulfilling})
 		query = query.Where("local_order_id IN (?) AND topup_quote_requested = ? AND topup_quote_expires_at > ?", eligible, true, time.Now())
 	}
 	result := query.Updates(updates)
 	return result.RowsAffected == 1, result.Error
+}
+
+// The claim is the cut-off. A pause must never suppress reconciliation.
+func allowed(q *gorm.DB, withdrawal bool) *gorm.DB {
+	condition := "topup_paused = TRUE"
+	if withdrawal {
+		condition += " OR withdrawal_paused = TRUE"
+	}
+	return q.Where("NOT EXISTS (SELECT 1 FROM topup_controls WHERE topup_controls.connection_id = procurement_orders.connection_id AND (" + condition + "))")
+}
+func (s *Store) Control(id uint) (procurementdomain.TopupControl, error) {
+	var c procurementdomain.TopupControl
+	err := s.db.Where("connection_id = ?", id).Take(&c).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return procurementdomain.TopupControl{ConnectionID: id}, nil
+	}
+	return c, err
+}
+func (s *Store) SaveControl(c procurementdomain.TopupControl) (bool, error) {
+	rev := c.Revision
+	c.Revision++
+	var r *gorm.DB
+	if rev == 0 {
+		r = s.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&c)
+	} else {
+		r = s.db.Model(&c).Where("revision = ?", rev).Select("TopupPaused", "WithdrawalPaused", "Revision", "UpdatedAt").Updates(&c)
+	}
+	return r.RowsAffected == 1, r.Error
+}
+func (s *Store) TopupRows(id uint, no string, page, size int, visit func([]procurementdomain.Order)) ([]procurementdomain.Order, int64, error) {
+	query := func() *gorm.DB {
+		return s.db.Model(&procurementdomain.Order{}).Where("connection_id = ? AND topup_started_at IS NOT NULL AND deleted_at IS NULL", id)
+	}
+	var rows, batch []procurementdomain.Order
+	err := query().Select("id,status,topup_started_at,topup_credited_at,funding_completed_at,topup_planned_minor,funding_fee,funding_gross,funding_status").FindInBatches(&batch, 500, func(_ *gorm.DB, _ int) error { visit(batch); return nil }).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	q := query()
+	if no != "" {
+		q = q.Where("local_order_no = ? OR topup_provider_id = ? OR funding_tx_id = ?", no, no, no)
+	}
+	var total int64
+	if err = q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	err = q.Select("id, local_order_no,status,topup_started_at,topup_credited_at,topup_cost_minor,topup_balance_minor,topup_planned_minor,topup_provider_id,topup_quote_amount,funding_status,funding_reason,funding_id,funding_tx_id,funding_fee,funding_gross,funding_completed_at").Order("id DESC").Limit(size).Offset((page - 1) * size).Find(&rows).Error
+	return rows, total, err
 }

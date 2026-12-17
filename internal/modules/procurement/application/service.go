@@ -22,6 +22,7 @@ type Options struct {
 }
 
 type Service struct {
+	*topup.Management
 	topup              topup.Watcher
 	procRepo           procurementcontract.Repository
 	orderRepo          procurementcontract.OrderRepository
@@ -52,5 +53,6 @@ func NewService(options Options) *Service {
 		Connections: options.Connections, Queue: options.Queue, Lifecycle: options.OrderLifecycle,
 		Reject: s.rejectProcurement,
 	}
+	s.Management = &topup.Management{Watcher: &s.topup}
 	return s
 }

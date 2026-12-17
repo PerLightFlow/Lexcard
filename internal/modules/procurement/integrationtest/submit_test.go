@@ -13,6 +13,7 @@ import (
 
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 	procurementapp "github.com/dujiao-next/internal/modules/procurement/application"
+	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
 	"github.com/dujiao-next/internal/shared/money"
 	"github.com/shopspring/decimal"
 
@@ -520,11 +521,37 @@ func TestTopupWatch(t *testing.T) {
 				t.Fatalf("waiting: %+v, err=%v", p, err)
 			}
 			customer, _ := opts.Orders.GetByID(local.ID)
+			control := procurementdomain.TopupControl{ConnectionID: conn.ID}
+			toggle := func(a, b bool) {
+				t.Helper()
+				control.TopupPaused = a
+				control.WithdrawalPaused = b
+				if saved, e := svc.UpdateControl(control); !saved || e != nil {
+					t.Fatal("toggle", e)
+				}
+				if saved, _ := svc.UpdateControl(control); saved {
+					t.Fatal("stale write")
+				}
+				control.Revision++
+			}
+			if scenario == "shortfall" {
+				toggle(true, false)
+				if e := svc.PollUpstreamStatus(proc.ID); e != nil || preview.calls != 0 {
+					t.Fatal("quote while paused", e)
+				}
+				toggle(false, true)
+			}
 			if customer.Status != "fulfilling" {
 				t.Fatalf("customer status %s", customer.Status)
 			}
 			if err := svc.PollUpstreamStatus(proc.ID); err != nil || len(q.submitted) != 0 {
 				t.Fatal("premature resume", err)
+			}
+			if scenario == "shortfall" {
+				if e := svc.PollUpstreamStatus(proc.ID); e != nil || preview.withdrawals != 0 || preview.calls != 1 {
+					t.Fatal("withdrawal while paused", e)
+				}
+				toggle(false, false)
 			}
 			if err := svc.PollUpstreamStatus(proc.ID); err != nil {
 				t.Fatal(err)
@@ -541,6 +568,9 @@ func TestTopupWatch(t *testing.T) {
 			}
 			if err := svc.CancelManual(proc.ID); !errors.Is(err, procurementcontract.ErrStatusInvalid) {
 				t.Fatal("canceled in-flight withdrawal", err)
+			}
+			if scenario == "shortfall" {
+				toggle(true, true)
 			}
 			if preview.lost {
 				if read().FundingStatus != "unknown" || preview.withdrawals != 1 {
@@ -580,6 +610,13 @@ func TestTopupWatch(t *testing.T) {
 			}
 			if len(q.submitted) != 1 || q.submitted[0] != proc.ID {
 				t.Fatalf("submit count %v", q.submitted)
+			}
+			if scenario == "shortfall" {
+				data, e := svc.Dashboard("test-checkout", 1, 10)
+				blob, _ := json.Marshal(data["stats"])
+				if e != nil || data["total"] != int64(1) || strings.Count(string(blob), `"Fees":"0.01"`) != 3 || strings.Count(string(blob), `"USD":"6.12"`) != 3 {
+					t.Fatalf("dashboard %s %v", blob, e)
+				}
 			}
 			err = svc.SubmitToUpstream(proc.ID)
 			if scenario == "second-failure" {

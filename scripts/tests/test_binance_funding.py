@@ -20,6 +20,21 @@ ADDRESS = "0x" + "1" * 40
 
 
 class FundingTest(unittest.TestCase):
+    def test_overview_never_submits(self):
+        import io
+        from types import SimpleNamespace
+        handler = SimpleNamespace(connection=SimpleNamespace(settimeout=lambda _: None),
+                                  server=SimpleNamespace(), wfile=io.BytesIO())
+        report = dict(spot_free=Decimal("0"), minimum=Decimal("1"), fee=Decimal("0.01"),
+                      shortfall=Decimal("5.01"), checked_at="now", checks_failed=["spot_balance"])
+        with patch.object(funding, "fund") as send, patch.object(api, "credentials", return_value=()), patch("binance_preflight.inspect", return_value=report) as inspect:
+            for _ in range(2):
+                handler.rfile = io.BytesIO(b'{"action":"overview"}')
+                funding.Handler.handle(handler)
+            send.assert_not_called()
+            inspect.assert_called_once_with((), "5")
+            self.assertEqual(json.loads(handler.wfile.getvalue().splitlines()[0])["shortfall"], "5.01")
+
     def setUp(self):
         self.tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.file = Path(self.tmp) / "withdrawals.db"

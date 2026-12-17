@@ -158,7 +158,20 @@ class Handler(socketserver.StreamRequestHandler):
         self.connection.settimeout(5)
         try:
             req = json.loads(self.rfile.readline(2048))
-            result = fund(self.server.db, req, self.server.config, api.credentials())
+            if req == {"action": "overview"}:
+                from binance_preflight import inspect
+                import time
+                cached = getattr(self.server, "overview_cache", None)
+                if not cached or time.monotonic() - cached[0] >= 30:
+                    report = inspect(api.credentials(), "5")
+                    result = {k: format(report[k], "f") for k in ("spot_free", "minimum", "fee", "shortfall")}
+                    result["checked_at"] = report["checked_at"]
+                    result["checks"] = ",".join(report["checks_failed"])
+                    self.server.overview_cache = (time.monotonic(), result)
+                else:
+                    result = cached[1]
+            else:
+                result = fund(self.server.db, req, self.server.config, api.credentials())
         except Blocked as exc:
             result = dict(status="blocked", reason=str(exc))
         except Exception:

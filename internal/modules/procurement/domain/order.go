@@ -13,6 +13,8 @@ const PayloadPreviewMaxLines = 100
 
 // Order 是采购上下文的聚合根。
 type Order struct {
+	TopupCreditedAt     *time.Time `json:"topup_credited_at,omitempty"`
+	FundingCompletedAt  *time.Time `json:"funding_completed_at,omitempty"`
 	FundingID           string     `json:"funding_id,omitempty"`
 	FundingTxID         string     `json:"funding_tx_id,omitempty"`
 	FundingStatus       string     `json:"funding_status,omitempty"`
@@ -106,4 +108,12 @@ type LocalOrderItem struct {
 	TotalPrice               money.Amount `json:"total_price"`
 	FulfillmentType          string       `json:"fulfillment_type"`
 	ManualFormSubmissionJSON jsonmap.JSON `json:"manual_form_submission"`
+}
+
+type TopupControl struct {
+	ConnectionID     uint `gorm:"primaryKey;autoIncrement:false"`
+	TopupPaused      bool
+	WithdrawalPaused bool
+	Revision         uint
+	UpdatedAt        time.Time
 }

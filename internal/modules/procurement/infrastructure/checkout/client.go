@@ -50,3 +50,9 @@ func (c Client) call(ctx context.Context, req, reply any) error {
 	}
 	return json.NewDecoder(io.LimitReader(conn, 2048)).Decode(reply)
 }
+
+func (c Client) Overview(ctx context.Context) (map[string]string, error) {
+	var result map[string]string
+	err := c.call(ctx, map[string]string{"action": "overview"}, &result)
+	return result, err
+}

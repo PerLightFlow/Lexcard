@@ -630,6 +630,9 @@ export const adminAPI = {
   getUpstreamCategoryCounts: (params: { connection_id: string }) => api.get('/admin/upstream-category-counts', { params }),
   batchImportByCategory: (data: Record<string, unknown>) => api.post('/admin/product-mappings/batch-import-by-category', data),
   // Procurement Orders
+  topupHistory: (page: number, q: string) => api.get('/admin/auto-topups', { params: { page, page_size: 15, q } }),
+  topupOverview: () => api.get('/admin/auto-topups/overview'),
+  saveTopupControl: (body: Record<string, unknown>) => api.put('/admin/auto-topups/control', body),
   getProcurementOrders: (params?: Record<string, unknown>) => api.get('/admin/procurement-orders', { params }),
   getProcurementOrderStats: (params?: Record<string, unknown>) => api.get('/admin/procurement-orders/stats', { params }),
   getProcurementOrder: (id: number) => api.get(`/admin/procurement-orders/${id}`),

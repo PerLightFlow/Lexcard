@@ -13,3 +13,9 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.POST("/procurement-orders/:id/retry", handler.RetryProcurementOrder)
 	admin.POST("/procurement-orders/:id/cancel", handler.CancelProcurementOrder)
 }
+
+func RegisterFundingRoutes(admin gin.IRoutes, handler *AdminHandler) {
+	admin.GET("/auto-topups", handler.AutoTopups)
+	admin.GET("/auto-topups/overview", handler.AutoTopups)
+	admin.PUT("/auto-topups/control", handler.AutoTopups)
+}

@@ -58,6 +58,7 @@ func setupProcurementTestDB(t *testing.T) *gorm.DB {
 		&orderdomain.OrderItem{},
 		&orderdomain.OrderRefundRecord{},
 		&fulfillmentdomain.Fulfillment{},
+		&procurementdomain.TopupControl{},
 		&procurementdomain.Order{},
 		&siteconnectiondomain.Connection{},
 		&mappingdomain.Mapping{},

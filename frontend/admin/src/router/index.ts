@@ -310,6 +310,12 @@ const routes = [
         meta: { permission: 'GET:/admin/product-mappings' },
       },
       {
+        path: 'auto-topups',
+        name: 'auto-topups',
+        component: () => import('@/views/admin/AutoTopups.vue'),
+        meta: { permission: 'GET:/admin/auto-topups' },
+      },
+      {
         path: 'procurement-orders',
         name: 'procurement-orders',
         component: () => import('@/views/admin/ProcurementOrders.vue'),
@@ -399,6 +405,7 @@ const router = createRouter({
 
 const PAYMENT_PROTECTED_ROUTE_NAMES = new Set<string>([
   'payments',
+  'auto-topups',
   'payment-channels',
   'wallet-config',
   'wallet-recharges',

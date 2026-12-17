@@ -1,6 +1,7 @@
 package procurementhttp
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"strings"
@@ -222,4 +223,47 @@ func (h *AdminHandler) CancelProcurementOrder(c *gin.Context) {
 		return
 	}
 	response.Success(c, gin.H{"ok": true})
+}
+
+type management interface {
+	Dashboard(string, int, int) (map[string]any, error)
+	Overview(context.Context) map[string]any
+	UpdateControl(procurementdomain.TopupControl) (bool, error)
+}
+
+func (h *AdminHandler) AutoTopups(c *gin.Context) {
+	svc, ok := h.service.(management)
+	if !ok {
+		ginutil.RespondError(c, response.CodeInternal, "error.procurement_fetch_failed", nil)
+		return
+	}
+	if c.Request.Method == "PUT" {
+		var req struct {
+			ConnectionID                  uint
+			Revision                      *uint
+			TopupPaused, WithdrawalPaused *bool
+		}
+		if c.ShouldBindJSON(&req) != nil || req.Revision == nil || req.TopupPaused == nil || req.WithdrawalPaused == nil {
+			ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+			return
+		}
+		saved, err := svc.UpdateControl(procurementdomain.TopupControl{ConnectionID: req.ConnectionID, Revision: *req.Revision, TopupPaused: *req.TopupPaused, WithdrawalPaused: *req.WithdrawalPaused})
+		if err != nil || !saved {
+			ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", err)
+			return
+		}
+		response.Success(c, true)
+		return
+	}
+	if strings.HasSuffix(c.FullPath(), "/overview") {
+		response.Success(c, svc.Overview(c.Request.Context()))
+		return
+	}
+	page, size := ginutil.ParsePagination(c)
+	data, err := svc.Dashboard(strings.TrimSpace(c.Query("q")), page, min(size, 100))
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.procurement_fetch_failed", err)
+		return
+	}
+	response.Success(c, data)
 }

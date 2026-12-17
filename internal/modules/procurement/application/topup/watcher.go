@@ -129,6 +129,20 @@ func (s *Watcher) Start(p *domain.Order, local *domain.LocalOrder, c pc.Upstream
 	p.TopupBalanceMinor = balance
 	p.TopupPlannedMinor = max(cost-balance, 500)
 	claimed, err := store.BeginTopup(p)
+	if !claimed && err == nil {
+		if controls, ok := store.(interface {
+			Control(uint) (domain.TopupControl, error)
+		}); ok {
+			c, e := controls.Control(p.ConnectionID)
+			if e != nil {
+				return true, e
+			}
+			if c.TopupPaused {
+				p.TopupStartedAt = nil
+				return false, nil
+			}
+		}
+	}
 	if err != nil || !claimed {
 		return true, err
 	}
@@ -327,6 +341,9 @@ func (s *Watcher) fund(p *domain.Order, action string) error {
 		result = pc.FundingResult{Status: "unknown", Reason: "unverified_response"}
 	}
 	updates := map[string]any{"funding_status": result.Status, "funding_reason": result.Reason}
+	if result.Status == "completed" {
+		updates["funding_completed_at"] = time.Now()
+	}
 	if result.WithdrawalID != "" {
 		updates["funding_id"] = result.WithdrawalID
 	}
