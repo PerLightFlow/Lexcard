@@ -23,6 +23,7 @@ type bodyCallback struct {
 	providerRef  string
 	successBody  string
 	failBody     string
+	failStatus   int
 	contentType  string
 	alertType    string
 	alertData    jsonmap.JSON
@@ -155,6 +156,7 @@ func (h *Handler) handleBepusdtCallback(c *gin.Context) bool {
 		providerType: constants.PaymentProviderBepusdt, logPrefix: "bepusdt",
 		orderNo: probe.OrderID, providerRef: probe.TradeID,
 		successBody: constants.BepusdtCallbackSuccess, failBody: constants.BepusdtCallbackFail,
+		failStatus: http.StatusInternalServerError,
 	})
 }
 
@@ -214,13 +216,16 @@ func (h *Handler) processBodyCallback(c *gin.Context, body []byte, callback body
 }
 
 func respondBodyCallback(c *gin.Context, callback bodyCallback, success bool) {
+	status := http.StatusOK
 	body := callback.failBody
 	if success {
 		body = callback.successBody
+	} else if callback.failStatus != 0 {
+		status = callback.failStatus
 	}
 	if callback.contentType != "" {
-		c.Data(http.StatusOK, callback.contentType, []byte(body))
+		c.Data(status, callback.contentType, []byte(body))
 		return
 	}
-	c.String(http.StatusOK, body)
+	c.String(status, body)
 }
