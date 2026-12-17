@@ -114,6 +114,7 @@
             <div v-else class="flex flex-wrap items-baseline gap-3">
               <span class="text-[40px] font-extrabold tabular-nums text-primary">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
             </div>
+            <UsdReference :amount="selectedSku ? (hasSelectedSkuWholesalePrice ? selectedSkuWholesaleFinalPrice : hasSkuPromotionPrice(selectedSku) ? selectedSkuPromotionFinalPrice : hasMemberPrice ? selectedSkuMemberPrice : selectedSku.price_amount) : hasPromotionPrice(product) ? getPromotionPriceAmount(product) : product.price_amount" :currency="siteCurrency" />
           </div>
 
           <!-- 批发规则 -->
@@ -246,6 +247,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {

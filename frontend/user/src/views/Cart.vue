@@ -131,6 +131,7 @@
               <span>{{ t('cart.totalLabel') }}</span>
               <span class="theme-price-sm text-foreground">{{ formatPrice(totalAmount, totalCurrency) }}</span>
             </div>
+            <UsdReference class="text-right" :amount="totalAmount" :currency="totalCurrency" />
             <div class="rounded-lg border bg-secondary p-3 text-xs text-muted-foreground">
               {{ t('cart.disclaimer') }}
             </div>
@@ -155,6 +156,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { useI18n } from 'vue-i18n'
 import { Trash2 } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'

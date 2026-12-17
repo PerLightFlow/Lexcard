@@ -47,6 +47,7 @@
           </template>
           <span v-else class="text-xl font-extrabold tabular-nums text-foreground">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
         </div>
+        <UsdReference :amount="exclusivePrice ?? (promo ? getPromotionPriceAmount(product) : product.price_amount)" :currency="siteCurrency" />
         <span v-if="priceSignal" class="inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="priceSignal.tone">{{ priceSignal.label }}</span>
       </div>
       <span v-if="soldOut" class="inline-flex flex-none items-center rounded-full border-2 border-hairline-strong px-3.5 py-1.5 text-[13px] font-bold text-foreground" aria-disabled="true">{{ t('products.stockStatus.outOfStock') }}</span>
@@ -65,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { computed, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlarmClock, Lock, Package, Pencil, UserPlus, XCircle, Zap } from 'lucide-vue-next'

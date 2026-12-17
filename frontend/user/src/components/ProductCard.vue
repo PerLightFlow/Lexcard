@@ -117,6 +117,7 @@
           >
             {{ formatPrice(product.price_amount, siteCurrency) }}
           </span>
+          <UsdReference :amount="exclusivePrice ?? (hasPromotionPrice(product) ? getPromotionPriceAmount(product) : product.price_amount)" :currency="siteCurrency" />
           <div v-if="exclusivePrice !== null" class="mt-0.5 flex flex-wrap items-center gap-1.5">
             <span class="hidden md:inline text-xs text-muted-foreground opacity-80 line-through">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
             <Badge variant="warning" size="xs">
@@ -174,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import { ArrowRight, ChevronRight, Image as ImageIcon, Lock, Pencil, ShoppingCart, UserPlus, Zap } from 'lucide-vue-next'

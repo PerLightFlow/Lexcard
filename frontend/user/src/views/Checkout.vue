@@ -221,6 +221,7 @@
               <span class="font-semibold">{{ t('checkout.previewTotal') }}</span>
               <span class="font-mono text-lg font-bold">{{ formatPrice(previewTotal, previewCurrency) }}</span>
             </div>
+            <UsdReference class="text-right" :amount="previewTotal" :currency="previewCurrency" />
           </div>
 
           <div v-if="previewLoading || couponRefreshing" class="mb-3 text-xs text-muted-foreground">
@@ -311,6 +312,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { useI18n } from 'vue-i18n'
 import { pageAlertVariant, pageAlertToneClass } from '../utils/alerts'
 import ImageCaptcha from '../components/captcha/ImageCaptcha.vue'

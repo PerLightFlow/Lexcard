@@ -156,6 +156,7 @@
                     </span>
                   </template>
                 </div>
+                <UsdReference :amount="selectedSku ? (hasSelectedSkuWholesalePrice ? selectedSkuWholesaleFinalPrice : hasSkuPromotionPrice(selectedSku) ? selectedSkuPromotionFinalPrice : hasMemberPrice ? selectedSkuMemberPrice : selectedSku.price_amount) : hasPromotionPrice(product) ? getPromotionPriceAmount(product) : product.price_amount" :currency="siteCurrency" />
               </div>
 
               <!-- Mobile close -->
@@ -328,6 +329,7 @@
 
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'

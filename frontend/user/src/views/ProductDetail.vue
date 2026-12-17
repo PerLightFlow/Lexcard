@@ -186,6 +186,7 @@
                       {{ formatPrice(product.price_amount, siteCurrency) }}
                     </span>
                   </div>
+                  <UsdReference :amount="selectedSku ? (hasSelectedSkuWholesalePrice ? selectedSkuWholesaleFinalPrice : hasSkuPromotionPrice(selectedSku) ? selectedSkuPromotionFinalPrice : hasMemberPrice ? selectedSkuMemberPrice : selectedSku.price_amount) : hasPromotionPrice(product) ? getPromotionPriceAmount(product) : product.price_amount" :currency="siteCurrency" />
                 </div>
 
                 <!-- 批发价规则展示 -->
@@ -411,6 +412,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Lock, Minus, Pencil, Plus, RotateCw, Tag, UserPlus, Zap } from 'lucide-vue-next'

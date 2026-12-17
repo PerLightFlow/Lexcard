@@ -83,6 +83,7 @@
             <span>{{ t('cart.totalLabel') }}</span>
             <span class="text-[22px] text-primary tabular-nums">{{ formatPrice(totalAmount, totalCurrency) }}</span>
           </div>
+          <UsdReference class="text-right" :amount="totalAmount" :currency="totalCurrency" />
         </div>
         <p class="my-4 rounded-sm border bg-secondary px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">{{ t('cart.disclaimer') }}</p>
         <Button as-child class="h-11 w-full rounded-full font-bold"><RouterLink to="/checkout">{{ t('cart.checkout') }} <ArrowRight /></RouterLink></Button>
@@ -93,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import UsdReference from '@/components/UsdReference.vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, ChevronRight, Minus, Package, Plus, ShoppingCart, Trash2 } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
