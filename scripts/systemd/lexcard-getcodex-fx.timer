@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh GetCodex exchange rate every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

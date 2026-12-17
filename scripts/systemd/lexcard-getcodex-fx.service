@@ -1,0 +1,20 @@
+[Unit]
+Description=Synchronize Lexcard GetCodex USD/CNY retail prices
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=10001
+Group=10001
+ExecStart=/usr/bin/python3 -IB /usr/local/lib/lexcard/getcodex_fx.py --root /opt/lexcard --connection 2
+TimeoutStartSec=45
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/lexcard/db /opt/lexcard/uploads
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
