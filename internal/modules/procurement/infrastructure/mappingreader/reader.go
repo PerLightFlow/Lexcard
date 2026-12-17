@@ -30,6 +30,15 @@ func (r *ProductReader) FindConnectionID(productID uint) (uint, bool, error) {
 	return mapping.ConnectionID, true, nil
 }
 
+// Synced price is for a preview only. It is not a payment authorization.
+func (r *SKUReader) TopupUnitPrice(skuID, upstreamID uint) string {
+	m, err := r.source.GetByLocalSKUID(skuID)
+	if err != nil || m == nil || m.UpstreamSKUID != upstreamID || !m.UpstreamIsActive {
+		return ""
+	}
+	return m.UpstreamPrice.StringFixed(2)
+}
+
 func (r *SKUReader) FindUpstreamSKUID(skuID uint) (uint, bool, error) {
 	mapping, err := r.source.GetByLocalSKUID(skuID)
 	if err != nil || mapping == nil {

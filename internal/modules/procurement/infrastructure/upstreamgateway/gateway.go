@@ -51,6 +51,17 @@ func (s *session) CallbackURL() string    { return s.connection.CallbackURL }
 func (s *session) RetryMax() int          { return s.connection.RetryMax }
 func (s *session) RetryIntervals() string { return s.connection.RetryIntervals }
 
+func (s *session) ProcurementWallet(ctx context.Context) (uint, string, string, error) {
+	result, err := s.adapter.Ping(ctx)
+	if err != nil {
+		return 0, "", "", err
+	}
+	if result == nil {
+		return 0, "", "", errors.New("empty upstream ping")
+	}
+	return result.UserID, result.Balance, result.Currency, nil
+}
+
 func (s *session) CreateOrder(ctx context.Context, request procurementcontract.CreateOrderRequest) (*procurementcontract.CreateOrderResult, error) {
 	result, err := s.adapter.CreateOrder(ctx, upstream.CreateUpstreamOrderReq{
 		SKUID: request.SKUID, Quantity: request.Quantity, ManualFormData: request.ManualFormData,

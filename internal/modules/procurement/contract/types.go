@@ -82,3 +82,54 @@ type UseCase interface {
 	RetryManual(id uint) error
 	CancelManual(id uint) error
 }
+
+// All minor units in this request are USD cents. The checkout is quote-only.
+type TopupPreviewRequest struct {
+	TraceID      string `json:"trace"`
+	ConnectionID uint   `json:"connection"`
+	WalletID     uint   `json:"wallet"`
+	Balance      int64  `json:"balance"`
+	Minor        int64  `json:"minor"`
+}
+type TopupQuote struct {
+	ID        string    `json:"id"`
+	Asset     string    `json:"asset"`
+	Network   string    `json:"network"`
+	Address   string    `json:"address"`
+	Amount    string    `json:"amount"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+type TopupPreviewer interface {
+	Credit(context.Context, CreditCheck) (CreditStatus, error)
+	Preview(context.Context, TopupPreviewRequest) (TopupQuote, error)
+}
+
+// An exchange receipt is not a supplier credit. Only the checkout reader reports credit.
+type FundingRequest struct {
+	Action       string `json:"action"`
+	TraceID      string `json:"trace"`
+	ConnectionID uint   `json:"connection"`
+	WalletID     uint   `json:"wallet"`
+	Minor        int64  `json:"minor"`
+	TopupQuote
+}
+type FundingResult struct {
+	WithdrawalID string `json:"withdrawal_id"`
+	TxID         string `json:"tx_id"`
+	Status       string `json:"status"`
+	Reason       string `json:"reason"`
+	Fee          string `json:"fee"`
+	Gross        string `json:"gross"`
+}
+type FundingGateway interface {
+	Fund(context.Context, FundingRequest) (FundingResult, error)
+}
+type CreditCheck struct {
+	Action string `json:"action"`
+	ID     string `json:"id"`
+	TopupPreviewRequest
+}
+type CreditStatus struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}

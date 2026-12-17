@@ -142,6 +142,11 @@ func (h *Handler) HandleCallback(c *gin.Context) {
 		return
 	}
 
+	// 旧单取消通知可能在同号重试之后送达，不得取消新采购。
+	if procOrder.TopupFailedOrderID != 0 && payload.OrderID == procOrder.TopupFailedOrderID && mapCallbackStatus(payload.Status) == "canceled" {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
+		return
+	}
 	// 转换状态并处理回调
 	var uf *procurementcontract.Fulfillment
 	if payload.Fulfillment != nil {

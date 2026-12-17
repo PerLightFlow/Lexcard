@@ -13,6 +13,24 @@ const PayloadPreviewMaxLines = 100
 
 // Order 是采购上下文的聚合根。
 type Order struct {
+	FundingID           string     `json:"funding_id,omitempty"`
+	FundingTxID         string     `json:"funding_tx_id,omitempty"`
+	FundingStatus       string     `json:"funding_status,omitempty"`
+	FundingReason       string     `json:"funding_reason,omitempty"`
+	FundingFee          string     `json:"funding_fee,omitempty"`
+	FundingGross        string     `json:"funding_gross,omitempty"`
+	TopupQuoteRequested bool       `gorm:"not null;default:false" json:"-"`
+	TopupProviderID     string     `json:"topup_provider_id,omitempty"`
+	TopupQuoteAmount    string     `json:"topup_quote_amount,omitempty"`
+	TopupQuoteAddress   string     `json:"-"`
+	TopupQuoteExpiresAt *time.Time `json:"topup_quote_expires_at,omitempty"`
+	// One durable funding intent per procurement. Never store provider credentials or checkout URLs.
+	TopupStartedAt           *time.Time   `json:"topup_started_at,omitempty"`
+	TopupFailedOrderID       uint         `json:"-"`
+	TopupCostMinor           int64        `json:"topup_cost_minor,omitempty"`
+	TopupBalanceMinor        int64        `json:"topup_balance_minor,omitempty"`
+	TopupPlannedMinor        int64        `json:"topup_planned_minor,omitempty"`
+	TopupWalletID            uint         `json:"-"`
 	ID                       uint         `gorm:"primarykey" json:"id"`
 	ConnectionID             uint         `gorm:"index;not null" json:"connection_id"`
 	LocalOrderID             uint         `gorm:"index;not null" json:"local_order_id"`

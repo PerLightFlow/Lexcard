@@ -95,6 +95,9 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	}
 
 	if !resp.OK {
+		if handled, err := s.topup.Start(procOrder, localOrder, connection, resp, upstreamSKUID); handled || err != nil {
+			return err
+		}
 		retryable := isRetryableErrorCode(resp.ErrorCode)
 		errMsg := resp.ErrorMessage
 		if errMsg == "" {

@@ -23,6 +23,8 @@ import (
 	paymentapp "github.com/dujiao-next/internal/modules/payment/application"
 	paymentqueue "github.com/dujiao-next/internal/modules/payment/infrastructure/queueadapter"
 	procurementapp "github.com/dujiao-next/internal/modules/procurement/application"
+	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
+	checkout "github.com/dujiao-next/internal/modules/procurement/infrastructure/checkout"
 	procurementmapping "github.com/dujiao-next/internal/modules/procurement/infrastructure/mappingreader"
 	procurementnotification "github.com/dujiao-next/internal/modules/procurement/infrastructure/notificationadapter"
 	procurementorder "github.com/dujiao-next/internal/modules/procurement/infrastructure/orderreader"
@@ -113,17 +115,28 @@ func (c *Container) initIntegrationServices() {
 		PaymentProviderRegistry: c.PaymentProviderRegistry,
 		ResellerAccounting:      c.ResellerAccountingLedger,
 	})
+	var preview procurementcontract.TopupPreviewer
+	if path := c.Config.Order.TopupQuoteSocket; path != "" {
+		preview = checkout.Client{Socket: path}
+	}
+	var funding procurementcontract.FundingGateway
+	if path := c.Config.Order.FundingSocket; path != "" && preview != nil && path != c.Config.Order.TopupQuoteSocket {
+		funding = checkout.Client{Socket: path}
+	}
 	c.ProcurementOrderService = procurementapp.NewService(procurementapp.Options{
-		Repository:         c.ProcurementOrderRepo,
-		Orders:             procurementorder.New(c.OrderStore),
-		ProductMappings:    procurementmapping.NewProducts(c.ProductMappingRepo),
-		SKUMappings:        procurementmapping.NewSKUs(c.SKUMappingRepo),
-		Connections:        procurementupstream.New(c.SiteConnectionService),
-		Queue:              procurementqueue.New(c.QueueClient),
-		OrderLifecycle:     c.ProcurementOrderRepo.NewLifecycle(c.QueueClient, c.SettingService, c.Config.Email),
-		DownstreamCallback: c.DownstreamCallbackService,
-		BotNotifier:        c.FulfillmentService,
-		Notifications:      procurementnotification.New(c.NotificationService),
+		Funding:                funding,
+		TopupPreview:           preview,
+		TopupWatchConnectionID: c.Config.Order.TopupWatchConnectionID,
+		Repository:             c.ProcurementOrderRepo,
+		Orders:                 procurementorder.New(c.OrderStore),
+		ProductMappings:        procurementmapping.NewProducts(c.ProductMappingRepo),
+		SKUMappings:            procurementmapping.NewSKUs(c.SKUMappingRepo),
+		Connections:            procurementupstream.New(c.SiteConnectionService),
+		Queue:                  procurementqueue.New(c.QueueClient),
+		OrderLifecycle:         c.ProcurementOrderRepo.NewLifecycle(c.QueueClient, c.SettingService, c.Config.Email),
+		DownstreamCallback:     c.DownstreamCallbackService,
+		BotNotifier:            c.FulfillmentService,
+		Notifications:          procurementnotification.New(c.NotificationService),
 	})
 	c.ReconciliationService = reconciliationapp.NewService(reconciliationapp.Options{
 		Jobs: c.ReconciliationJobRepo, Items: c.ReconciliationItemRepo,

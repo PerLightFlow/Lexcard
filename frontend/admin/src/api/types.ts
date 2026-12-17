@@ -627,6 +627,15 @@ export interface AdminProductMapping {
 
 // --- ProcurementOrder ---
 export interface AdminProcurementOrder {
+  funding_status?: 'submitting' | 'processing' | 'unknown' | 'failed' | 'blocked' | 'completed'
+  funding_id?: string
+  funding_tx_id?: string
+  funding_fee?: string
+  funding_gross?: string
+  funding_reason?: string
+  topup_planned_minor?: number
+  topup_quote_amount?: string
+  topup_quote_expires_at?: string
   id: number
   connection_id: number
   local_order_id: number

@@ -89,7 +89,9 @@ func TestHandleCallbackOwnership(t *testing.T) {
 		upstreamID   uint
 		payloadID    uint
 		wantHandled  bool
+		failedID     uint
 	}{
+		{name: "同号重试前忽略已取消旧单的迟到通知", connectionID: 1, failedID: 77, payloadID: 77, wantHandled: false},
 		{name: "同连接同上游单号放行", connectionID: 1, upstreamID: 88, payloadID: 88, wantHandled: true},
 		{name: "上游单号未落库时只校验连接", connectionID: 1, upstreamID: 0, payloadID: 88, wantHandled: true},
 		{name: "其它连接冒用本地订单号", connectionID: 2, upstreamID: 88, payloadID: 88, wantHandled: false},
@@ -98,10 +100,11 @@ func TestHandleCallbackOwnership(t *testing.T) {
 
 	for _, tc := range cases {
 		procurements := &stubProcurements{order: &procurementdomain.Order{
-			ID:              7,
-			ConnectionID:    tc.connectionID,
-			LocalOrderNo:    "LOCAL-1",
-			UpstreamOrderID: tc.upstreamID,
+			ID:                 7,
+			ConnectionID:       tc.connectionID,
+			LocalOrderNo:       "LOCAL-1",
+			UpstreamOrderID:    tc.upstreamID,
+			TopupFailedOrderID: tc.failedID,
 		}}
 		handler := &Handler{Dependencies: Dependencies{
 			Connections: stubConnections{conn: &siteconnectiondomain.Connection{
@@ -112,11 +115,15 @@ func TestHandleCallbackOwnership(t *testing.T) {
 		}}
 
 		timestamp := time.Now().Unix()
+		status := "delivered"
+		if tc.failedID != 0 {
+			status = "canceled"
+		}
 		body, _ := json.Marshal(callbackPayload{
 			Event:             "order.fulfilled",
 			OrderID:           tc.payloadID,
 			DownstreamOrderNo: "LOCAL-1",
-			Status:            "delivered",
+			Status:            status,
 			Timestamp:         timestamp,
 		})
 

@@ -120,13 +120,17 @@ func createTestProcurementOrder(t *testing.T, db *gorm.DB, connID, localOrderID 
 }
 
 func newTestProcurementService(db *gorm.DB, connections *siteconnectionapp.Service) *procurementapp.Service {
+	return procurementapp.NewService(procurementOptions(db, connections))
+}
+
+func procurementOptions(db *gorm.DB, connections *siteconnectionapp.Service) procurementapp.Options {
 	orders := ordergormstore.New(db, "test-guest-credential-secret-with-32-bytes")
-	return procurementapp.NewService(procurementapp.Options{
+	return procurementapp.Options{
 		Repository:      procurementgormstore.New(db),
 		Orders:          procurementorder.New(orders),
 		ProductMappings: procurementmapping.NewProducts(mappinggormstore.NewMappingStore(db)),
 		SKUMappings:     procurementmapping.NewSKUs(mappinggormstore.NewSKUMappingStore(db)),
 		Connections:     procurementupstream.New(connections),
 		OrderLifecycle:  procurementgormstore.NewLifecycle(db, nil, nil, config.EmailConfig{}),
-	})
+	}
 }

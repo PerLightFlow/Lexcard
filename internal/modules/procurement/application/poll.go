@@ -33,6 +33,9 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 		return procurementcontract.ErrNotFound
 	}
 
+	if procOrder.Status == constants.ProcurementStatusWaitingTopup {
+		return s.topup.Poll(procOrder)
+	}
 	// 只轮询 accepted 状态的订单
 	if procOrder.Status != "accepted" {
 		return nil
@@ -115,6 +118,7 @@ func (s *Service) SyncAcceptedOrders() {
 		return
 	}
 	s.requeueStalledSubmissions()
+	s.topup.Requeue()
 
 	const pageSize = 200
 	for page := 1; ; page++ {

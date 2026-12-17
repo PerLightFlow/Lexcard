@@ -141,8 +141,11 @@ type QueueConfig struct {
 
 // OrderConfig 订单配置
 type OrderConfig struct {
-	PaymentExpireMinutes int `mapstructure:"payment_expire_minutes"`
-	MaxRefundDays        int `mapstructure:"max_refund_days"`
+	FundingSocket          string `mapstructure:"funding_socket"`
+	TopupQuoteSocket       string `mapstructure:"topup_quote_socket"`
+	TopupWatchConnectionID uint   `mapstructure:"topup_watch_connection_id"`
+	PaymentExpireMinutes   int    `mapstructure:"payment_expire_minutes"`
+	MaxRefundDays          int    `mapstructure:"max_refund_days"`
 }
 
 // EmailConfig 邮件服务配置

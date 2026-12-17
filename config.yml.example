@@ -160,6 +160,12 @@ email:
     length: 6
 
 order:
+  # 单个 USD 上游连接 ID，0 关闭。按缺口计算充值金额，核实余额恢复后重试采购。
+  topup_watch_connection_id: 0
+  # 可选本机 Unix Socket。仅在报价服务显式启用时创建真实待付款单，不转账。
+  topup_quote_socket: ""
+  # 独立币安资金服务 Unix Socket，留空关闭。配合报价服务及 --enable-withdrawals 会真实提币（现货 USDT/BSC）。
+  funding_socket: ""
   payment_expire_minutes: 15
   max_refund_days: 30
 

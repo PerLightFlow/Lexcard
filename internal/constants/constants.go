@@ -415,6 +415,7 @@ const (
 // 采购单状态常量
 const (
 	ProcurementStatusPending           = "pending"
+	ProcurementStatusWaitingTopup      = "waiting_topup"
 	ProcurementStatusSubmitted         = "submitted"
 	ProcurementStatusAccepted          = "accepted"
 	ProcurementStatusRejected          = "rejected"

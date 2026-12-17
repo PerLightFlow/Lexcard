@@ -94,6 +94,7 @@ const handleDownloadUpstreamPayload = async (orderId: number) => {
 const statusOptions = [
   { value: '__all__', key: 'procurement.filters.allStatus' },
   { value: 'pending', key: 'procurement.status.pending' },
+  { value: 'waiting_topup', key: 'procurement.status.waiting_topup' },
   { value: 'accepted', key: 'procurement.status.accepted' },
   { value: 'rejected', key: 'procurement.status.rejected' },
   { value: 'failed', key: 'procurement.status.failed' },
@@ -278,6 +279,7 @@ const handleCancel = async (order: ProcurementOrderWithRelations) => {
 
 const statusBadgeClass = (status: string) => {
   switch (status) {
+    case 'waiting_topup':
     case 'pending': return 'text-amber-700 border-amber-200 bg-amber-50'
     case 'submitted': return 'text-blue-700 border-blue-200 bg-blue-50'
     case 'accepted': return 'text-sky-700 border-sky-200 bg-sky-50'
@@ -294,6 +296,7 @@ const statusBadgeClass = (status: string) => {
 
 const statusIcon = (status: string) => {
   switch (status) {
+    case 'waiting_topup':
     case 'pending': return 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' // clock
     case 'accepted': return 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' // check circle
     case 'rejected': case 'failed': return 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' // exclamation
@@ -411,7 +414,9 @@ const profitClass = (order: ProcurementOrderWithRelations) => {
 }
 
 const canRetry = (status: string) => ['failed', 'rejected'].includes(status)
-const canCancel = (status: string) => ['pending', 'submitted', 'accepted', 'failed'].includes(status)
+const canCancel = (order: AdminProcurementOrder) =>
+  ['pending', 'submitted', 'accepted', 'failed'].includes(order.status) ||
+  (order.status === 'waiting_topup' && !['submitting', 'processing', 'unknown'].includes(order.funding_status ?? ''))
 
 onMounted(() => {
   fetchConnections()
@@ -595,7 +600,7 @@ onMounted(() => {
                 {{ t('procurement.actions.retry') }}
               </Button>
               <Button
-                v-if="canCancel(order.status)"
+                v-if="canCancel(order)"
                 size="sm"
                 variant="ghost"
                 class="h-7 text-xs text-muted-foreground hover:text-red-600"
@@ -641,6 +646,24 @@ onMounted(() => {
             <div>
               <span class="text-muted-foreground">{{ t('procurement.columns.retryCount') }}</span>
               <div class="mt-0.5 text-foreground">{{ order.retry_count ?? 0 }}</div>
+            </div>
+          </div>
+
+          <div v-if="order.topup_planned_minor" class="mt-3 rounded-lg bg-muted px-3 py-2 text-xs">
+            {{ t('procurement.topupPreview') }} · {{ formatMoney(order.topup_planned_minor / 100, 'USD') }}
+            <template v-if="order.topup_quote_amount">
+              · {{ order.topup_quote_amount }} USDT (BSC)
+              <span v-if="order.topup_quote_expires_at"> · {{ t('procurement.quoteExpiry') }} {{ formatTime(order.topup_quote_expires_at) }}</span>
+            </template>
+            <div v-if="order.funding_status" class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t pt-2">
+              <span class="font-medium" :class="order.funding_status === 'completed' ? 'text-foreground' : 'text-amber-700'">
+                {{ t('procurement.funding.' + order.funding_status) }}
+              </span>
+              <span v-if="order.funding_gross">{{ t('procurement.funding.gross') }} {{ order.funding_gross }} USDT</span>
+              <span v-if="order.funding_fee">{{ t('procurement.funding.fee') }} {{ order.funding_fee }} USDT</span>
+              <span v-if="order.funding_id" class="w-full break-all">{{ t('procurement.funding.id') }} <code>{{ order.funding_id }}</code></span>
+              <span v-if="order.funding_tx_id" class="w-full break-all">{{ t('procurement.funding.tx') }} <code>{{ order.funding_tx_id }}</code></span>
+              <code v-if="order.funding_reason">{{ order.funding_reason }}</code>
             </div>
           </div>
 
@@ -892,7 +915,7 @@ onMounted(() => {
               {{ t('procurement.actions.retry') }}
             </Button>
             <Button
-              v-if="canCancel(detailOrder.status)"
+              v-if="canCancel(detailOrder)"
               variant="destructive"
               class="w-full sm:w-auto"
               :disabled="cancelingId === detailOrder.id"

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/dujiao-next/internal/constants"
+
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
@@ -67,9 +69,12 @@ func (s *Store) UpdateStatus(id uint, fromStatus, toStatus string, updates map[s
 		updates = map[string]interface{}{}
 	}
 	updates["status"] = toStatus
-	result := s.db.Model(&procurementdomain.Order{}).
-		Where("id = ? AND deleted_at IS NULL AND status = ?", id, fromStatus).
-		Updates(updates)
+	query := s.db.Model(&procurementdomain.Order{}).
+		Where("id = ? AND deleted_at IS NULL AND status = ?", id, fromStatus)
+	if fromStatus == constants.ProcurementStatusWaitingTopup && toStatus != fromStatus {
+		query = query.Where("COALESCE(funding_status, '') NOT IN ?", []string{"submitting", "processing", "unknown"})
+	}
+	result := query.Updates(updates)
 	return result.RowsAffected == 1, result.Error
 }
 
@@ -206,4 +211,71 @@ func (s *Store) attachLocalOrders(orders []procurementdomain.Order) error {
 		}
 	}
 	return nil
+}
+
+// BeginTopup claims the failed attempt and updates customer-visible state atomically.
+func (s *Store) BeginTopup(p *procurementdomain.Order) (bool, error) {
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		var local lifecycleOrderRecord
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&local, p.LocalOrderID).Error; err != nil {
+			return err
+		}
+		if local.Status != constants.OrderStatusPaid && local.Status != constants.OrderStatusFulfilling {
+			return gorm.ErrRecordNotFound
+		}
+		res := tx.Model(&procurementdomain.Order{}).Where("id = ? AND status = ? AND deleted_at IS NULL AND topup_started_at IS NULL", p.ID, p.Status).Updates(map[string]any{
+			"status": constants.ProcurementStatusWaitingTopup, "topup_started_at": p.TopupStartedAt,
+			"topup_wallet_id": p.TopupWalletID, "topup_failed_order_id": p.TopupFailedOrderID,
+			"topup_cost_minor": p.TopupCostMinor, "topup_balance_minor": p.TopupBalanceMinor, "topup_planned_minor": p.TopupPlannedMinor,
+			"next_retry_at": nil, "error_message": "", "updated_at": *p.TopupStartedAt,
+		})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Model(&local).Updates(map[string]any{"status": constants.OrderStatusFulfilling, "updated_at": *p.TopupStartedAt}).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// ClaimQuote persists the attempt before contacting the quote service. An
+// interrupted request must never cause an automatic second checkout.
+func (s *Store) ClaimQuote(id uint) (bool, error) {
+	res := s.db.Model(&procurementdomain.Order{}).Where("id = ? AND status = ? AND topup_quote_requested = ? AND deleted_at IS NULL", id, constants.ProcurementStatusWaitingTopup, false).Update("topup_quote_requested", true)
+	return res.RowsAffected == 1, res.Error
+}
+
+// ResumeAfterTopup fences an earlier balance-only poll against a concurrent
+// quote claim. Once claimed, the checkout must be reconciled by its own ID.
+func (s *Store) ResumeAfterTopup(p *procurementdomain.Order) (bool, error) {
+	if p.TopupQuoteRequested && p.TopupProviderID == "" {
+		return false, nil
+	}
+	result := s.db.Model(&procurementdomain.Order{}).
+		Where("id = ? AND status = ? AND deleted_at IS NULL", p.ID, constants.ProcurementStatusWaitingTopup).
+		Where("topup_quote_requested = ?", p.TopupQuoteRequested).
+		Where("COALESCE(funding_status, '') = ?", p.FundingStatus).
+		Where("(topup_provider_id IS NULL OR topup_provider_id = '' OR topup_provider_id = ?)", p.TopupProviderID).
+		Updates(map[string]any{"status": constants.ProcurementStatusPending, "topup_provider_id": p.TopupProviderID,
+			"retry_count": 0, "next_retry_at": nil, "updated_at": time.Now()})
+	return result.RowsAffected == 1, result.Error
+}
+
+// ChangeFunding fences duplicate queue tasks and stale history responses.
+func (s *Store) ChangeFunding(p *procurementdomain.Order, updates map[string]any) (bool, error) {
+	query := s.db.Model(&procurementdomain.Order{}).
+		Where("id = ? AND deleted_at IS NULL AND status = ? AND topup_provider_id = ?", p.ID, constants.ProcurementStatusWaitingTopup, p.TopupProviderID).
+		Where("COALESCE(funding_status, '') = ?", p.FundingStatus)
+	if p.FundingStatus == "" {
+		eligible := s.db.Model(&orderdomain.Order{}).Select("id").
+			Where("id = ? AND deleted_at IS NULL AND refunded_amount = 0 AND status IN ?", p.LocalOrderID, []string{constants.OrderStatusPaid, constants.OrderStatusFulfilling})
+		query = query.Where("local_order_id IN (?) AND topup_quote_requested = ? AND topup_quote_expires_at > ?", eligible, true, time.Now())
+	}
+	result := query.Updates(updates)
+	return result.RowsAffected == 1, result.Error
 }

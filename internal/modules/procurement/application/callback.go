@@ -182,6 +182,9 @@ func (s *Service) createUpstreamFulfillment(orderID uint, uf *procurementcontrac
 // 退款类回调基本不受限（部分退款可能先于交付到达），但全额退款是终态，
 // 迟到的部分退款通知不能把它降级，否则采购单又能接收交付。
 func isUpstreamTransitionAllowed(current, upstreamStatus string) bool {
+	if current == constants.ProcurementStatusWaitingTopup && upstreamStatus == "canceled" {
+		return false
+	}
 	switch upstreamStatus {
 	case "partially_refunded":
 		return current != constants.ProcurementStatusRefunded
